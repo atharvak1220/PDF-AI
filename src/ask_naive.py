@@ -14,24 +14,29 @@ GEMINI_URL = (
 API_KEY = os.getenv("GEMINI_API_KEY")
 
 
-def ask_question(user_prompt, pdf_text):
+def ask_question(user_prompt, context_text):
     if not user_prompt.strip():
         raise ValueError("A question is required.")
+
+    if not context_text.strip():
+        raise ValueError("Document context is required.")
 
     if not API_KEY:
         raise ValueError(
             "GEMINI_API_KEY is not set. Add it to your .env file."
         )
 
-    prompt = f"""Use the PDF text below to answer the user's question.
-If the answer is not in the PDF, say so clearly.
+    prompt = f"""Use the document excerpts below to answer the user's question.
+Answer using only the information in the excerpts.
+If the answer is not in the excerpts, say clearly that the document does not contain it.
+When possible, mention the page number from the excerpt label.
 
 User's question:
 {user_prompt}
 
-PDF text:
+Document excerpts:
 ---
-{pdf_text}
+{context_text}
 ---
 """
 

@@ -1,0 +1,6 @@
+pypdf
+requests
+python-dotenv
+tiktoken
+sentence-transformers
+numpy
