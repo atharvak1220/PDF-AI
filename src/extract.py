@@ -6,7 +6,7 @@ from pypdf import PdfReader
 
 
 def extract_pdf(pdf_path):
-    """Return one record per non-empty page: text, file name, page number."""
+    """Return one record per non-empty page: text, source file, page number."""
     pdf_path = Path(pdf_path)
 
     if not pdf_path.is_file():
@@ -18,15 +18,17 @@ def extract_pdf(pdf_path):
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text()
 
-        # Skip blank or image-only pages; they add nothing for retrieval.
+        # Skip pages that have no extractable text.
         if not text or not text.strip():
             continue
 
-        pages.append({
-            "text": text.strip(),
-            "source_file": pdf_path.name,
-            "page_number": page_number,
-        })
+        pages.append(
+            {
+                "text": text.strip(),
+                "source_file": pdf_path.name,
+                "page_number": page_number,
+            }
+        )
 
     if not pages:
         raise ValueError("No extractable text was found in the PDF.")
