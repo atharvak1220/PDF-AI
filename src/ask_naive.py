@@ -1,3 +1,4 @@
+"""Ask Gemini a question using retrieved document excerpts as context."""
 
 import os
 
@@ -15,6 +16,7 @@ API_KEY = os.getenv("GEMINI_API_KEY")
 
 
 def ask_question(user_prompt, context_text):
+    """Send the question plus excerpt context to Gemini and return its answer."""
     if not user_prompt.strip():
         raise ValueError("A question is required.")
 
@@ -26,6 +28,8 @@ def ask_question(user_prompt, context_text):
             "GEMINI_API_KEY is not set. Add it to your .env file."
         )
 
+    # The prompt keeps the model grounded in the retrieved excerpts so it
+    # does not invent answers from outside the document.
     prompt = f"""Use the document excerpts below to answer the user's question.
 Answer using only the information in the excerpts.
 If the answer is not in the excerpts, say clearly that the document does not contain it.

@@ -1,21 +1,23 @@
+"""Interactive PDF Q&A: extract -> chunk -> embed -> retrieve -> ask Gemini."""
 
 from pathlib import Path
 
-from src.chunk import chunk_pages
-from src.embed import embed_chunks, search
-from src.extract import extract_pdf
 from src.ask_naive import ask_question
+from src.chunk import chunk_pages
+from src.embed import BM25Index, embed_chunks, search, warm_up
+from src.extract import extract_pdf
 
+# How many chunks to retrieve and send to Gemini for each question.
 TOP_K = 5
+
+# Weight of the semantic score vs the BM25 keyword score (0..1).
+ALPHA = 0.6
 
 
 def format_context(chunks):
+    """Join retrieved chunks into one labeled block for the prompt."""
     return "\n\n".join(
-        (
-            f"[{chunk['source_file']} | page {chunk['page_number']} | "
-            f"{chunk['chunk_id']}]"
-            f"\n{chunk['text']}"
-        )
+        f"[page {chunk['page_number']}]\n{chunk['text']}"
         for chunk in chunks
     )
 
@@ -24,12 +26,16 @@ def main():
     project_root = Path(__file__).resolve().parent
     pdf_path = project_root / "data" / "Project.pdf"
 
+    # Build the searchable index once at startup.
     try:
         pages = extract_pdf(pdf_path)
         chunks = chunk_pages(pages)
-        embeddings = embed_chunks(chunks)
+        embeddings = embed_chunks(chunks)  # cached on disk after the first run
+        bm25 = BM25Index(chunks)  # keyword index, built once
+        warm_up()  # load the model before the prompt
 
-    except (FileNotFoundError, ValueError, OSError, RuntimeError) as error:
+    # OSError covers a missing PDF or an unreadable embedding cache.
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"PDF processing error: {error}")
         return
 
@@ -40,6 +46,8 @@ def main():
     print("Ask questions about your document.")
     print("Press Ctrl+C or Ctrl+D to exit.\n")
 
+    # Same interactive loop as before; the only difference is that Gemini
+    # now receives the top-k relevant chunks instead of the whole PDF.
     while True:
         try:
             question = input("You: ")
@@ -47,15 +55,9 @@ def main():
             if not question.strip():
                 continue
 
-            results = search(question, chunks, embeddings, k=TOP_K)
-            print("\nTop chunks:")
-            for rank, (score, chunk) in enumerate(results, start=1):
-                snippet = " ".join(chunk["text"].split())[:80]
-                print(
-                    f"  {rank}. {score:.3f} | {chunk['chunk_id']} | "
-                    f"page {chunk['page_number']} | {snippet}..."
-                )
-
+            results = search(
+                question, chunks, embeddings, k=TOP_K, bm25=bm25, alpha=ALPHA
+            )
             answer = ask_question(
                 question,
                 format_context([chunk for _, chunk in results]),

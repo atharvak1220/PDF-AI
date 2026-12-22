@@ -1,3 +1,4 @@
+"""Extract text and page metadata from a PDF."""
 
 from pathlib import Path
 
@@ -5,6 +6,7 @@ from pypdf import PdfReader
 
 
 def extract_pdf(pdf_path):
+    """Return one record per non-empty page: text, file name, page number."""
     pdf_path = Path(pdf_path)
 
     if not pdf_path.is_file():
@@ -16,6 +18,7 @@ def extract_pdf(pdf_path):
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text()
 
+        # Skip blank or image-only pages; they add nothing for retrieval.
         if not text or not text.strip():
             continue
 
@@ -29,17 +32,3 @@ def extract_pdf(pdf_path):
         raise ValueError("No extractable text was found in the PDF.")
 
     return pages
-
-
-if __name__ == "__main__":
-    pdf_path = Path(__file__).resolve().parents[1] / "data" / "Tax.pdf"
-
-    pages = extract_pdf(pdf_path)
-
-    print(f"Extracted text from {len(pages)} page(s).")
-
-    for page in pages:
-        print(
-            f"Page {page['page_number']}: "
-            f"{len(page['text'])} characters"
-        )
